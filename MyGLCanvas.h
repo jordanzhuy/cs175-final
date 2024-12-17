@@ -41,6 +41,9 @@ public:
 	float scaleFactor;
 	float textureBlend;
 
+	ParticleSystem* myParticleSystem;
+	Renderer* myRenderer;
+
 	MyGLCanvas(int x, int y, int w, int h, const char* l = 0);
 	~MyGLCanvas();
 
@@ -59,8 +62,7 @@ private:
 	void updateCamera(int width, int height);
 
 	
-	ParticleSystem* myParticleSystem;
-	Renderer* myRenderer;
+
 
 	glm::mat4 perspectiveMatrix;
 

@@ -7,7 +7,7 @@
 MyGLCanvas::MyGLCanvas(int x, int y, int w, int h, const char* l) : Fl_Gl_Window(x, y, w, h, l) {
 	mode(FL_OPENGL3 | FL_RGB | FL_ALPHA | FL_DEPTH | FL_DOUBLE);
 
-	eyePosition = glm::vec3(0.45f, 0.5f, 0.6f);
+	eyePosition = glm::vec3(0.64, 0.43, 0.32);
 	lookatPoint = glm::vec3(0.0f, 0.0f, 0.0f);
 	rotVec = glm::vec3(0.0f, 0.0f, 0.0f);
 	lightPos = eyePosition;
@@ -66,7 +66,7 @@ void MyGLCanvas::draw() {
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-	myRenderer->renderParticles(glm::lookAt(eyePosition, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f)), perspectiveMatrix, myParticleSystem);
+	myRenderer->renderParticles(perspectiveMatrix, myParticleSystem);
 }
 
 

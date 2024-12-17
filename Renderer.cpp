@@ -2,9 +2,11 @@
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <iostream>
 
 static bool first = true;
 Renderer::Renderer() {
+    eyePosition = glm::vec3(0.64, 0.43, 0.32);
     myShaderManager = new ShaderManager();
 }
 
@@ -30,15 +32,15 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundLow"), 1, glm::value_ptr(particleSystem->boundLow));
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundHigh"), 1, glm::value_ptr(particleSystem->boundHigh));
 
-    // pass 1: calculate density and pressure
+    // pass 2: calculate v and a
     glUniform1i(glGetUniformLocation(computeSim->programID, "passNum"), 0);
     glDispatchCompute(particleSystem->n_particle / 256 + 1, 1, 1); // Launch enough workgroups for all particles
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
 
-    // pass 2: calculate v and a
+    // pass 3
     glUniform1i(glGetUniformLocation(computeSim->programID, "passNum"), 1);
     glDispatchCompute(particleSystem->n_particle / 256 + 1, 1, 1); // Launch enough workgroups for all particles
-    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
 
     //if ("density: %f\n", particleSystem->particles[50].density > 1000.01){
     //    printf("density: %f\n", particleSystem->particles[50].density);
@@ -46,7 +48,7 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
     //printf("position: %f, %f, %f\n", particleSystem->particles[10].position.x, particleSystem->particles[10].position.y, particleSystem->particles[10].position.z);
     //printf("density: %f\n", particleSystem->particles[10].density);
     //printf("pressure: %f\n", particleSystem->particles[10].pressure);
-    //printf("neighborCount: %d\n", particleSystem->particles[10].neightborCount);
+    // printf("neighborCount: %d\n", particleSystem->particles[10].neighborCount);
 
 
     // retrieve particle data back
@@ -62,32 +64,38 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
 
 }
 
-void Renderer::renderParticles(glm::mat4 viewMatrix, glm::mat4 perspectiveMatrix, ParticleSystem* particleSystem) {
+void Renderer::renderParticles(glm::mat4 perspectiveMatrix, ParticleSystem* particleSystem) {
     glClearColor(0.3f, 0.3f, 0.3f, 1.0f);
-
+    
     for (int i = 0; i < iterationPerFrame; i++) {
         iterationStep(particleSystem);
     }
+    glEnable(GL_PROGRAM_POINT_SIZE);
+    glEnable(GL_POINT_SPRITE);
 
     glFinish();
 
    
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     ShaderProgram* fluidSim = myShaderManager->getShaderProgram("fluidSim");
     // Render particles using vert and frag
 	glUseProgram(fluidSim->programID);
     glUniformMatrix4fv(glGetUniformLocation(fluidSim->programID, "modelMatrix"), 1, false, 
-        glm::value_ptr(glm::translate(glm::mat4(1), glm::vec3(-CONTAINER_X/2, 0, -CONTAINER_Z/2))));
-	glUniformMatrix4fv(glGetUniformLocation(fluidSim->programID, "viewMatrix"), 1, false, glm::value_ptr(viewMatrix));
+        glm::value_ptr(glm::translate(glm::scale(glm::mat4(1), glm::vec3(2,2,2)), glm::vec3(-CONTAINER_X/2, 0, -CONTAINER_Z/2))));
+	glUniformMatrix4fv(glGetUniformLocation(fluidSim->programID, "viewMatrix"), 1, false, glm::value_ptr(glm::lookAt(eyePosition, lookAtPoint, upVec)));
 	glUniformMatrix4fv(glGetUniformLocation(fluidSim->programID, "projectionMatrix"), 1, false, glm::value_ptr(perspectiveMatrix));
-	glBindVertexArray(particleVAO);
+    glUniform3fv(glGetUniformLocation(fluidSim->programID, "lightPos"), 1, glm::value_ptr(glm::vec3(2,2,2)));
+    glUniform3fv(glGetUniformLocation(fluidSim->programID, "eyePos"), 1, glm::value_ptr(eyePosition));
+    glBindVertexArray(particleVAO);
     
 	glDrawArrays(GL_POINTS, 0, particleSystem->n_particle);
     glBindVertexArray(0);
 }
 
 void Renderer::initialize(ParticleSystem* particleSystem) {
-    glEnable(GL_PROGRAM_POINT_SIZE);
+    
     // glDisable(GL_DEPTH_TEST);
     //gen ssbo
     glGenBuffers(1, &particleSSBO);
@@ -99,15 +107,16 @@ void Renderer::initialize(ParticleSystem* particleSystem) {
     // link vao
     glBindBuffer(GL_ARRAY_BUFFER, particleSSBO);
 	GLint position_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myPosition");
-    GLint density_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myDensity");
+    GLint colorField_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myColorField");
+    GLint neighborCount_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myNeighborCount");
     glVertexAttribPointer(position_attribute, 3, GL_FLOAT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, position));
     glEnableVertexAttribArray(position_attribute);
 
-    //glVertexAttribPointer(density_attribute, 1, GL_FLOAT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, density));
-    //glEnableVertexAttribArray(density_attribute);
+    glVertexAttribPointer(colorField_attribute, 3, GL_FLOAT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, colorField));
+    glEnableVertexAttribArray(colorField_attribute);
 
-    //glVertexAttribPointer(neighbor_attribute, 1, GL_INT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, neightborCount));
-    //glEnableVertexAttribArray(neighbor_attribute);
+    glVertexAttribPointer(neighborCount_attribute, 1, GL_FLOAT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, neighborCount));
+    glEnableVertexAttribArray(neighborCount_attribute);
 
     glBindVertexArray(0);
     

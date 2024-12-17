@@ -9,9 +9,9 @@
 #define DENSITY_0 1000.0f
 #define M_P 0.000025f
 #define GRID_SIZE 0.025f
-#define CONTAINER_X 0.6f
-#define CONTAINER_Y 0.6f
-#define CONTAINER_Z 0.6f
+#define CONTAINER_X 0.2f
+#define CONTAINER_Y 0.2f
+#define CONTAINER_Z 0.2f
 
 #include <vector>
 #include <glm/glm.hpp>
@@ -21,8 +21,11 @@ struct Particle {
     alignas(16) glm::vec3 position;
     alignas(16) glm::vec3 velocity;
     alignas(16) glm::vec3 accleration;
-    float density;
-    float pressure;
+    alignas(16) glm::vec3 colorField;
+    alignas(4) float density;
+    alignas(4) float pressure;
+    alignas(4) float neighborCount;
+    
 };
 
 class ParticleSystem {

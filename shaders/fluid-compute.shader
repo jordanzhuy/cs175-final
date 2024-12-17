@@ -3,11 +3,11 @@
 const float PI = 3.1415926535897932384626f;
 const float pRadius = 0.005f;
 const float pRSupport = pRadius * 5.0f;
-
+const float gravityConstant = -9.8f;
 const float pDensity0 = 1000.0f;
 const float pMass = 5.24e-4f;
 const float pVolume = 5.24e-7f;
-const float dt = 2e-4;
+const float dt = 4e-4;
 const float EPS = 1e-5;
 layout (local_size_x = 256) in; // Number of threads in a workgroup
 
@@ -16,8 +16,10 @@ struct Particle {
     vec3 position;
     vec3 velocity;
     vec3 accleration;
+    vec3 colorField;
     float density;
     float pressure;
+    float neighborCount;
 };
 
 layout(std430, binding = 0) buffer ParticleBuffer {
@@ -68,7 +70,8 @@ vec3 cubicSplineGradient(vec3 r, float h) {
 }
 void updateDensityAndPressure(inout Particle p, uint selfid){
     p.density = 0.0f;
-
+    int neighborCount = 0;
+    
     for (uint j = 0; j < particleCount; j++) {
         Particle p_j = particles[j];
         vec3 r_ij = p.position - p_j.position;
@@ -76,58 +79,54 @@ void updateDensityAndPressure(inout Particle p, uint selfid){
         if (selfid == j || r_mag > pRSupport) {
             continue;
         }
-        
+        neighborCount += 1;
         p.density += pVolume * pDensity0 * (cubicSpline(r_ij, pRSupport));
     }
     p.density = max(p.density, pDensity0);
-    p.pressure = 5.0f * (pow((p.density / pDensity0), 7.0) - 1.0);
+    p.pressure = 3.0f * (pow((p.density / pDensity0), 4.0) - 1.0);
+    p.neighborCount = float(neighborCount);
 }
 
 
 void updatePosition(inout Particle p, vec3 to) {
     int collide = 0;
     if (to.x < boundLow.x) {
-        p.velocity.x = abs(p.velocity.x);
-        collide = 1;
+        to.x = boundLow.x;
+        p.velocity.x *= -1 * 0.8f;
     }
 
     if (to.y < boundLow.y) {
-        p.velocity.y = abs(p.velocity.y);
-        collide = 1;
+        to.y = boundLow.y;
+        p.velocity.y *= -1 * 0.8f;
     }
 
     if (to.z < boundLow.z) {
-        p.velocity.z = abs(p.velocity.z);
-        collide = 1;
+        to.z = boundLow.z;
+        p.velocity.z *= -1 * 0.8f;
     }
 
     if (to.x > boundHigh.x) {
-        p.velocity.x = -abs(p.velocity.x);
-        collide = 1;
+        to.x = boundHigh.x;
+        p.velocity.x *= -1 * 0.8f;
     }
 
     if (to.y > boundHigh.y) {
-        p.velocity.y = -abs(p.velocity.y);
-        collide = 1;
+        to.y = boundHigh.y;
+        p.velocity.y *= -1 * 0.8f;
     }
 
     if (to.z > boundHigh.z) {
-        p.velocity.z = -abs(p.velocity.z);
-        collide = 1;
+        to.z = boundHigh.z;
+        p.velocity.z *= -1 * 0.8f;
     }
-    if (collide == 1){
-        p.velocity *= 0.8;
-        p.position = clamp(p.position + p.velocity * dt, boundLow, boundHigh);
-    }
-    else {
-        p.position = clamp(to, boundLow, boundHigh);
-    }
+    p.position = to + p.velocity * dt;
     
 }
 
 void updateParticle(inout Particle p, uint selfid) {
     vec3 viscosityAcc = vec3(0.0f, 0.0f, 0.0f);
     vec3 pressureAcc = vec3(0.0f, 0.0f, 0.0f);
+    vec3 cS = vec3(0.0f, 0.0f, 0.0f); 
     for (uint j = 0; j < particleCount; j++) {
         Particle p_j = particles[j];
         vec3 r_ij = p.position - p_j.position;
@@ -140,11 +139,12 @@ void updateParticle(inout Particle p, uint selfid) {
         // possibly reverse r_ij
         viscosityAcc += (pMass / p_j.density) * (dot(p.velocity-p_j.velocity, r_ij) / (pow(rij_mag, 2.0f) + 0.01 * pow(pRSupport,2))) * cubSplGradient;          
         pressureAcc += pMass * ((p.pressure / pow(p.density,2)) + (p_j.pressure / pow(p_j.density,2))) * cubSplGradient;
-
+        cS += (pMass / p.density) * pow(pRSupport * pRSupport - rij_mag * rij_mag, 2) *cubicSpline(r_ij, pRSupport) * r_ij;
     }
-    viscosityAcc *= (10 * 8e-7);
 
-    p.accleration = vec3(0.0f, -9.8f, 0.0f);
+    p.colorField = normalize(cS);
+    viscosityAcc *= (10 * 8e-6);
+    p.accleration = vec3(0.0f, gravityConstant, 0.0f);
     p.accleration += viscosityAcc;
     p.accleration -= pressureAcc;
     p.velocity += dt * p.accleration;

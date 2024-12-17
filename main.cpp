@@ -162,7 +162,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotXSlider->bounds(-5, 5);
 	rotXSlider->step(0.01);
 	rotXSlider->value(canvas->eyePosition.x);
-	rotXSlider->callback(floatCB, (void*)(&(canvas->eyePosition.x)));
+	rotXSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.x)));
 	Fl_Box* rotYTextbox = new Fl_Box(0, 0, pack->w() - 20, 20, "Y");	
 	rotYSlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "");
 	rotYSlider->align(FL_ALIGN_TOP);
@@ -170,7 +170,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotYSlider->bounds(-5, 5);
 	rotYSlider->step(0.01);
 	rotYSlider->value(canvas->eyePosition.y);
-	rotYSlider->callback(floatCB, (void*)(&(canvas->eyePosition.y)));
+	rotYSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.y)));
 	Fl_Box* rotZTextbox = new Fl_Box(0, 0, pack->w() - 20, 20, "Z");
 	rotZSlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "");
 	rotZSlider->align(FL_ALIGN_TOP);
@@ -178,7 +178,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotZSlider->bounds(-5, 5);
 	rotZSlider->step(0.01);
 	rotZSlider->value(canvas->eyePosition.z);
-	rotZSlider->callback(floatCB, (void*)(&(canvas->eyePosition.z)));
+	rotZSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.z)));
 
 	worldpack->end();
 	pack->end();
