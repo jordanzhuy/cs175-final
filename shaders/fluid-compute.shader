@@ -18,32 +18,18 @@ struct Particle {
     vec3 accleration;
     float density;
     float pressure;
-    uint blockID;
-    int neighborCount;
 };
 
 layout(std430, binding = 0) buffer ParticleBuffer {
     Particle particles[];
 };
 
-layout(std430, binding = 1) buffer BlockRangeMapBuffer {
-    uvec2 blockRangeMap[]; 
-};
-
 
 uniform int particleCount;
-uniform int blockCount;
-uniform int neighborOffset[27];
 uniform vec3 boundLow;  
 uniform vec3 boundHigh;
-uniform uvec3 blockSize;
-
 uniform int passNum;
 
-void updateBlockID(inout Particle p) {
-    uvec3 blockPosition = uvec3(floor((p.position - boundLow) / pRSupport));
-    p.blockID = blockPosition.z * blockSize.x * blockSize.y + blockPosition.y * blockSize.x + blockPosition.x;
-}
 
 float cubicSpline(vec3 r, float h) {
     float r_mag = length(r);
@@ -81,29 +67,17 @@ vec3 cubicSplineGradient(vec3 r, float h) {
     }
 }
 void updateDensityAndPressure(inout Particle p, uint selfid){
-    p.neighborCount = 0;
     p.density = 0.0f;
-    for (int i = 0; i < 27; i++){
-        int neighborBlock = int(p.blockID + neighborOffset[i]);
-        if (neighborBlock < 0 || neighborBlock >= blockCount){
+
+    for (uint j = 0; j < particleCount; j++) {
+        Particle p_j = particles[j];
+        vec3 r_ij = p.position - p_j.position;
+        float r_mag = length(r_ij);
+        if (selfid == j || r_mag > pRSupport) {
             continue;
         }
-        uint blockStart = blockRangeMap[neighborBlock].x;
-        uint blockEnd = blockRangeMap[neighborBlock].y;
-        for (uint j = blockStart; j < blockEnd; j++) {
-            if (j >= particleCount){
-                continue;
-            }
-            Particle p_j = particles[j];
-            vec3 r_ij = p.position - p_j.position;
-            float r_mag = length(r_ij);
-            if (selfid == j || r_mag > pRSupport) {
-                continue;
-            }
-            p.neighborCount += 1;
-            
-            p.density += pVolume * pDensity0 * (cubicSpline(r_ij, pRSupport));
-        }
+        
+        p.density += pVolume * pDensity0 * (cubicSpline(r_ij, pRSupport));
     }
     p.density = max(p.density, pDensity0);
     p.pressure = 5.0f * (pow((p.density / pDensity0), 7.0) - 1.0);
@@ -154,30 +128,19 @@ void updatePosition(inout Particle p, vec3 to) {
 void updateParticle(inout Particle p, uint selfid) {
     vec3 viscosityAcc = vec3(0.0f, 0.0f, 0.0f);
     vec3 pressureAcc = vec3(0.0f, 0.0f, 0.0f);
-    for (int i = 0; i < 27; i++){
-        int neighborBlock = int(p.blockID + neighborOffset[i]);
-        if (neighborBlock < 0 || neighborBlock >= blockCount){
+    for (uint j = 0; j < particleCount; j++) {
+        Particle p_j = particles[j];
+        vec3 r_ij = p.position - p_j.position;
+        float rij_mag = length(r_ij);
+        if (selfid == j || rij_mag > pRSupport) {
             continue;
         }
-        uint blockStart = blockRangeMap[neighborBlock].x;
-        uint blockEnd = blockRangeMap[neighborBlock].y;
-        for (uint j = blockStart; j < blockEnd; j++) {
-            if (j >= particleCount){
-                continue;
-            }
-            Particle p_j = particles[j];
-            vec3 r_ij = p.position - p_j.position;
-            float rij_mag = length(r_ij);
-            if (selfid == j || rij_mag > pRSupport) {
-                continue;
-            }
-            
-            vec3 cubSplGradient = cubicSplineGradient(r_ij, pRSupport);
-            // possibly reverse r_ij
-            viscosityAcc += (pMass / p_j.density) * (dot(p.velocity-p_j.velocity, r_ij) / (pow(rij_mag, 2.0f) + 0.01 * pow(pRSupport,2))) * cubSplGradient;          
-            pressureAcc += pMass * ((p.pressure / pow(p.density,2)) + (p_j.pressure / pow(p_j.density,2))) * cubSplGradient;
+        
+        vec3 cubSplGradient = cubicSplineGradient(r_ij, pRSupport);
+        // possibly reverse r_ij
+        viscosityAcc += (pMass / p_j.density) * (dot(p.velocity-p_j.velocity, r_ij) / (pow(rij_mag, 2.0f) + 0.01 * pow(pRSupport,2))) * cubSplGradient;          
+        pressureAcc += pMass * ((p.pressure / pow(p.density,2)) + (p_j.pressure / pow(p_j.density,2))) * cubSplGradient;
 
-        }
     }
     viscosityAcc *= (10 * 8e-7);
 
@@ -198,7 +161,6 @@ void main() {
     }
     else if (passNum == 1) {
         updateParticle(particles[id], id);
-        updateBlockID(particles[id]);
     }
     
     // particles[id].position.y -= 0.001;

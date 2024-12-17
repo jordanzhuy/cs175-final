@@ -23,8 +23,6 @@ struct Particle {
     alignas(16) glm::vec3 accleration;
     float density;
     float pressure;
-    glm::uint blockID;
-    int neightborCount;
 };
 
 class ParticleSystem {
@@ -32,23 +30,13 @@ public:
     ParticleSystem();
     ~ParticleSystem();
     void initParticles(glm::vec3 origin, glm::vec3 end, glm::vec3 interval);
-    void updateSorted();
-    int particlePosToBlockID(glm::vec3 pos);
-    int particleToBlock(Particle p);
     vector<Particle> particles;
-    vector<glm::uvec2> blockRangeMap;
-    vector<int> neighborOffset;
 
-    glm::uvec3 blockSize = glm::uvec3(floor(CONTAINER_X / GRID_SIZE), 
-        floor(CONTAINER_Z / GRID_SIZE), 
-        floor(CONTAINER_Y / GRID_SIZE));
     glm::vec3 boundLow = glm::vec3(0,0,0);
     glm::vec3 boundHigh = glm::vec3(CONTAINER_X,CONTAINER_Y,CONTAINER_Z);
     
     int n_particle;
 
-private:
-    bool compParticle(const Particle p1, const Particle p2);
     
 
 };

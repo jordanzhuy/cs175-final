@@ -13,30 +13,22 @@ Renderer::~Renderer(){
 }
 
 void Renderer::iterationStep(ParticleSystem* particleSystem) {
-    particleSystem->updateSorted();
 
     // set data to ssbo
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, particleSSBO);
     glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Particle) * particleSystem->n_particle, particleSystem->particles.data(), GL_DYNAMIC_DRAW);
-
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, blockMapSSBO);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(glm::uvec2) * particleSystem->blockRangeMap.size(), particleSystem->blockRangeMap.data(), GL_DYNAMIC_DRAW);
     
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
     // bind buffer bases
     ShaderProgram* computeSim = myShaderManager->getShaderProgram("computeSim");
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, particleSSBO); // bind to 0
-    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, blockMapSSBO); // bind to 1
 
     // compute shader execution
     glUseProgram(computeSim->programID);
-    glUniform1iv(glGetUniformLocation(computeSim->programID, "neightborOffset"), 27, particleSystem->neighborOffset.data());
     glUniform1i(glGetUniformLocation(computeSim->programID, "particleCount"), particleSystem->n_particle);
-    glUniform1i(glGetUniformLocation(computeSim->programID, "blockCount"), particleSystem->blockRangeMap.size());
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundLow"), 1, glm::value_ptr(particleSystem->boundLow));
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundHigh"), 1, glm::value_ptr(particleSystem->boundHigh));
-    glUniform3uiv(glGetUniformLocation(computeSim->programID, "blockSize"), 1, glm::value_ptr(particleSystem->blockSize));
 
     // pass 1: calculate density and pressure
     glUniform1i(glGetUniformLocation(computeSim->programID, "passNum"), 0);
@@ -99,7 +91,6 @@ void Renderer::initialize(ParticleSystem* particleSystem) {
     // glDisable(GL_DEPTH_TEST);
     //gen ssbo
     glGenBuffers(1, &particleSSBO);
-    glGenBuffers(1, &blockMapSSBO);
 
 	// set up vao
     glGenVertexArrays(1, &particleVAO);
@@ -109,7 +100,6 @@ void Renderer::initialize(ParticleSystem* particleSystem) {
     glBindBuffer(GL_ARRAY_BUFFER, particleSSBO);
 	GLint position_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myPosition");
     GLint density_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "myDensity");
-    GLint neighbor_attribute = glGetAttribLocation(myShaderManager->getShaderProgram("fluidSim")->programID, "neighborCount");
     glVertexAttribPointer(position_attribute, 3, GL_FLOAT, GL_FALSE, sizeof(Particle), (void*)offsetof(Particle, position));
     glEnableVertexAttribArray(position_attribute);
 
