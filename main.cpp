@@ -35,9 +35,11 @@ public:
 	Fl_Slider* rotZSlider;
 	Fl_Slider* lightSlider;
 	Fl_Slider* scaleSlider;
+	Fl_Slider* viscositySlider;
 	Fl_Button* openFileButton;
 	Fl_Button* reloadButton;
 	Fl_Button* useNormalMapButton;
+	Fl_Button* pauseButton;
 
 	MyGLCanvas* canvas;
 
@@ -126,7 +128,7 @@ private:
 
 
 	static void reloadCB(Fl_Widget* w, void* userdata) {
-		win->canvas->reloadShaders();
+		win->canvas->reload();
 	}
 
 
@@ -161,7 +163,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotXSlider->type(FL_HOR_SLIDER);
 	rotXSlider->bounds(-5, 5);
 	rotXSlider->step(0.01);
-	rotXSlider->value(canvas->eyePosition.x);
+	rotXSlider->value(canvas->myRenderer->eyePosition.x);
 	rotXSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.x)));
 	Fl_Box* rotYTextbox = new Fl_Box(0, 0, pack->w() - 20, 20, "Y");	
 	rotYSlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "");
@@ -169,7 +171,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotYSlider->type(FL_HOR_SLIDER);
 	rotYSlider->bounds(-5, 5);
 	rotYSlider->step(0.01);
-	rotYSlider->value(canvas->eyePosition.y);
+	rotYSlider->value(canvas->myRenderer->eyePosition.y);
 	rotYSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.y)));
 	Fl_Box* rotZTextbox = new Fl_Box(0, 0, pack->w() - 20, 20, "Z");
 	rotZSlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "");
@@ -177,11 +179,11 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	rotZSlider->type(FL_HOR_SLIDER);
 	rotZSlider->bounds(-5, 5);
 	rotZSlider->step(0.01);
-	rotZSlider->value(canvas->eyePosition.z);
+	rotZSlider->value(canvas->myRenderer->eyePosition.z);
 	rotZSlider->callback(floatCB, (void*)(&(canvas->myRenderer->eyePosition.z)));
 
 	worldpack->end();
-	pack->end();
+
 
 
 	Fl_Pack* packCol2 = new Fl_Pack(w() - 155, 30, 150, h(), "");
@@ -200,6 +202,23 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	reloadButton = new Fl_Button(0, 0, pack->w() - 20, 20, "Reload");
 	reloadButton->callback(reloadCB, (void*)this);
 
+	useNormalMapButton = new Fl_Check_Button(0, 100, pack->w() - 20, 20, "Draw normal");
+	useNormalMapButton->callback(intCB, (void*)(&(canvas->myRenderer->drawNormal)));
+	useNormalMapButton->value(canvas->myRenderer->drawNormal);
+
+	pauseButton = new Fl_Check_Button(0, 100, pack->w() - 20, 20, "Pause");
+	pauseButton->callback(intCB, (void*)(&(canvas->myRenderer->pause)));
+	pauseButton->value(canvas->myRenderer->pause);
+
+	Fl_Box* viscosityBox = new Fl_Box(0, 0, pack->w() - 20, 20, "");	
+	viscositySlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "Viscosity (8e-x)");
+	viscositySlider->align(FL_ALIGN_TOP);
+	viscositySlider->type(FL_HOR_SLIDER);
+	viscositySlider->bounds(-4, -2);
+	viscositySlider->step(1);
+	viscositySlider->value(canvas->myParticleSystem->viscosityExp);
+	viscositySlider->callback(floatCB, (void*)(&(canvas->myParticleSystem->viscosityExp)));
+	pack->end();
 	packShaders->end();
 	packCol2->end();
 

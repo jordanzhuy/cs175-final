@@ -20,7 +20,7 @@ out float particleNeighborCount;
 void main()
 {
 	gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(myPosition, 1.0);
-    gl_PointSize = 8;
+    gl_PointSize = 8.5;
     particleNormal = myColorField;
     particlePosition = gl_Position.xyz;
     particleNeighborCount = myNeighborCount;

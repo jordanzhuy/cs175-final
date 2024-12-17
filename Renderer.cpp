@@ -6,7 +6,9 @@
 
 static bool first = true;
 Renderer::Renderer() {
-    eyePosition = glm::vec3(0.64, 0.43, 0.32);
+    eyePosition = glm::vec3(0.65, 0.85, 0.43);
+    int drawNormal = 0;
+    int pause = 0;
     myShaderManager = new ShaderManager();
 }
 
@@ -16,11 +18,7 @@ Renderer::~Renderer(){
 
 void Renderer::iterationStep(ParticleSystem* particleSystem) {
 
-    // set data to ssbo
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, particleSSBO);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Particle) * particleSystem->n_particle, particleSystem->particles.data(), GL_DYNAMIC_DRAW);
-    
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
 
     // bind buffer bases
     ShaderProgram* computeSim = myShaderManager->getShaderProgram("computeSim");
@@ -31,7 +29,7 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
     glUniform1i(glGetUniformLocation(computeSim->programID, "particleCount"), particleSystem->n_particle);
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundLow"), 1, glm::value_ptr(particleSystem->boundLow));
     glUniform3fv(glGetUniformLocation(computeSim->programID, "boundHigh"), 1, glm::value_ptr(particleSystem->boundHigh));
-
+    glUniform1f(glGetUniformLocation(computeSim->programID, "viscosityExp"), particleSystem->viscosityExp);
     // pass 2: calculate v and a
     glUniform1i(glGetUniformLocation(computeSim->programID, "passNum"), 0);
     glDispatchCompute(particleSystem->n_particle / 256 + 1, 1, 1); // Launch enough workgroups for all particles
@@ -50,11 +48,6 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
     //printf("pressure: %f\n", particleSystem->particles[10].pressure);
     // printf("neighborCount: %d\n", particleSystem->particles[10].neighborCount);
 
-
-    // retrieve particle data back
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, particleSSBO);
-    glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, particleSystem->n_particle * sizeof(Particle), (void*)particleSystem->particles.data());
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     //if ( true){
     //    printf("%d\n", particleSystem->particles[204].neightborCount);
 //
@@ -67,9 +60,12 @@ void Renderer::iterationStep(ParticleSystem* particleSystem) {
 void Renderer::renderParticles(glm::mat4 perspectiveMatrix, ParticleSystem* particleSystem) {
     glClearColor(0.3f, 0.3f, 0.3f, 1.0f);
     
-    for (int i = 0; i < iterationPerFrame; i++) {
-        iterationStep(particleSystem);
+    if (!pause){
+        for (int i = 0; i < iterationPerFrame; i++) {
+            iterationStep(particleSystem);
+        }
     }
+    
     glEnable(GL_PROGRAM_POINT_SIZE);
     glEnable(GL_POINT_SPRITE);
 
@@ -88,6 +84,7 @@ void Renderer::renderParticles(glm::mat4 perspectiveMatrix, ParticleSystem* part
 	glUniformMatrix4fv(glGetUniformLocation(fluidSim->programID, "projectionMatrix"), 1, false, glm::value_ptr(perspectiveMatrix));
     glUniform3fv(glGetUniformLocation(fluidSim->programID, "lightPos"), 1, glm::value_ptr(glm::vec3(2,2,2)));
     glUniform3fv(glGetUniformLocation(fluidSim->programID, "eyePos"), 1, glm::value_ptr(eyePosition));
+    glUniform1i(glGetUniformLocation(fluidSim->programID, "drawNormal"), drawNormal);
     glBindVertexArray(particleVAO);
     
 	glDrawArrays(GL_POINTS, 0, particleSystem->n_particle);
@@ -99,6 +96,12 @@ void Renderer::initialize(ParticleSystem* particleSystem) {
     // glDisable(GL_DEPTH_TEST);
     //gen ssbo
     glGenBuffers(1, &particleSSBO);
+
+    // set data to ssbo
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, particleSSBO);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Particle) * particleSystem->n_particle, particleSystem->particles.data(), GL_DYNAMIC_DRAW);
+    
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
 	// set up vao
     glGenVertexArrays(1, &particleVAO);
@@ -122,6 +125,15 @@ void Renderer::initialize(ParticleSystem* particleSystem) {
     
 }
 
+void Renderer::resetParticles(ParticleSystem* particleSystem){
+    particleSystem->particles.clear();
+	particleSystem->initParticles(glm::vec3(0.01, 0.02, 0.01), glm::vec3(0.19, 0.18, 0.19), glm::vec3(0.006, 0.008, 0.006));
+    // set data to ssbo
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, particleSSBO);
+    glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(Particle) * particleSystem->n_particle, particleSystem->particles.data());
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+}
 void Renderer::loadShaders() {
     myShaderManager->resetShaders();
 	myShaderManager->addFluidShaderProgram();

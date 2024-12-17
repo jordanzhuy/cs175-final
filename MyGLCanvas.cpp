@@ -33,7 +33,7 @@ MyGLCanvas::~MyGLCanvas() {
 }
 
 void MyGLCanvas::initialize() {
-	reloadShaders();
+	myRenderer->loadShaders();
 	myRenderer->initialize(myParticleSystem);
 }
 
@@ -114,8 +114,6 @@ void MyGLCanvas::resize(int x, int y, int w, int h) {
 }
 
 
-void MyGLCanvas::reloadShaders() {
-	myRenderer->loadShaders();
-
-	invalidate();
+void MyGLCanvas::reload() {
+	myRenderer->resetParticles(myParticleSystem);
 }

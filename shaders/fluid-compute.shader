@@ -2,13 +2,16 @@
 
 const float PI = 3.1415926535897932384626f;
 const float pRadius = 0.005f;
-const float pRSupport = pRadius * 5.0f;
+const float pRSupport = pRadius * 4.0f;
 const float gravityConstant = -9.8f;
 const float pDensity0 = 1000.0f;
 const float pMass = 5.24e-4f;
 const float pVolume = 5.24e-7f;
-const float dt = 4e-4;
+const float dt = 3e-4;
 const float EPS = 1e-5;
+const float pressureExp = 7.0f;
+const float stiffness = 5.0f;
+
 layout (local_size_x = 256) in; // Number of threads in a workgroup
 
 
@@ -31,7 +34,7 @@ uniform int particleCount;
 uniform vec3 boundLow;  
 uniform vec3 boundHigh;
 uniform int passNum;
-
+uniform float viscosityExp;
 
 float cubicSpline(vec3 r, float h) {
     float r_mag = length(r);
@@ -83,7 +86,7 @@ void updateDensityAndPressure(inout Particle p, uint selfid){
         p.density += pVolume * pDensity0 * (cubicSpline(r_ij, pRSupport));
     }
     p.density = max(p.density, pDensity0);
-    p.pressure = 3.0f * (pow((p.density / pDensity0), 4.0) - 1.0);
+    p.pressure = stiffness * (pow((p.density / pDensity0), pressureExp) - 1.0);
     p.neighborCount = float(neighborCount);
 }
 
@@ -143,7 +146,7 @@ void updateParticle(inout Particle p, uint selfid) {
     }
 
     p.colorField = normalize(cS);
-    viscosityAcc *= (10 * 8e-6);
+    viscosityAcc *= (10 * pow(10, viscosityExp));
     p.accleration = vec3(0.0f, gravityConstant, 0.0f);
     p.accleration += viscosityAcc;
     p.accleration -= pressureAcc;

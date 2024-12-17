@@ -39,6 +39,7 @@ public:
     glm::vec3 boundHigh = glm::vec3(CONTAINER_X,CONTAINER_Y,CONTAINER_Z);
     
     int n_particle;
+    float viscosityExp = -4;
 
     
 
