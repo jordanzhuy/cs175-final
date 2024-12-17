@@ -192,7 +192,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	packCol2->spacing(30);
 	packCol2->begin();
 
-	Fl_Pack* packShaders = new Fl_Pack(w() - 100, 30, 100, h(), "Shader");
+	Fl_Pack* packShaders = new Fl_Pack(w() - 100, 30, 100, h(), "Simulation");
 	packShaders->box(FL_DOWN_FRAME);
 	packShaders->labelfont(1);
 	packShaders->type(Fl_Pack::VERTICAL);
@@ -214,7 +214,7 @@ MyAppWindow::MyAppWindow(int W, int H, const char* L) : Fl_Window(W, H, L) {
 	viscositySlider = new Fl_Value_Slider(0, 0, pack->w() - 20, 20, "Viscosity (8e-x)");
 	viscositySlider->align(FL_ALIGN_TOP);
 	viscositySlider->type(FL_HOR_SLIDER);
-	viscositySlider->bounds(-4, -2);
+	viscositySlider->bounds(-5, -2);
 	viscositySlider->step(1);
 	viscositySlider->value(canvas->myParticleSystem->viscosityExp);
 	viscositySlider->callback(floatCB, (void*)(&(canvas->myParticleSystem->viscosityExp)));
