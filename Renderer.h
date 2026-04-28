@@ -11,7 +11,7 @@ public:
     Renderer();
     ~Renderer();
     ShaderManager* myShaderManager;
-    GLuint particleSSBO, particleVBO, particleVAO;
+    GLuint particleSSBO, particleVAO;
     GLuint particleShaderProgram;
     void renderParticles(glm::mat4 perspectiveMatrix, ParticleSystem* particleSystem);
     void initialize(ParticleSystem* particleSystem);

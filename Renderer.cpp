@@ -18,8 +18,6 @@ Renderer::~Renderer(){
 
 void Renderer::iterationStep(ParticleSystem* particleSystem) {
 
-
-
     // bind buffer bases
     ShaderProgram* computeSim = myShaderManager->getShaderProgram("computeSim");
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, particleSSBO); // bind to 0
